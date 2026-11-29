@@ -118,6 +118,15 @@ fun TailorApp(db:SmartTailorDatabase){
  var firebaseUser by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser) }
  var cloudBusy by remember { mutableStateOf(false) }
  var cloudMessage by remember { mutableStateOf("") }
+ suspend fun syncCloudAfterChange() {
+  val account=FirebaseAuth.getInstance().currentUser ?: return
+  try {
+   FirebaseCloudBackup.upload(db,account.uid)
+   cloudMessage="Saved locally and backed up to Google Cloud."
+  } catch(e:Exception) {
+   cloudMessage="Saved on this phone. Cloud backup needs attention: ${e.localizedMessage ?: "Check internet and Firebase Storage setup."}"
+  }
+ }
  val googleLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
   if(result.resultCode==Activity.RESULT_OK) scope.launch {
    try {
@@ -206,18 +215,18 @@ fun TailorApp(db:SmartTailorDatabase){
  }
 }
  when{
- dialog=="customer"->CustomerForm(onClose={dialog=""},onSave={scope.launch{dao.addCustomer(it)};dialog=""})
+ dialog=="customer"->CustomerForm(onClose={dialog=""},onSave={scope.launch{dao.addCustomer(it);syncCloudAfterChange()};dialog=""})
  dialog.startsWith("editCustomer:")->{
   val editId=dialog.substringAfter(":").toLongOrNull()
   val editing=customers.firstOrNull{it.id==editId}
-  if(editing!=null) CustomerForm(existing=editing,onClose={dialog=""},onSave={scope.launch{dao.updateCustomer(it)};dialog=""})
+  if(editing!=null) CustomerForm(existing=editing,onClose={dialog=""},onSave={scope.launch{dao.updateCustomer(it);syncCloudAfterChange()};dialog=""})
  }
- dialog=="measure"->MeasureForm(customers,onClose={dialog=""},onSave={scope.launch{dao.addMeasurement(it)};dialog=""})
- dialog=="order"->OrderForm(customers,onClose={dialog=""},onSave={scope.launch{dao.addOrder(it)};dialog=""})
- dialog=="expense"->ExpenseForm(onClose={dialog=""},onSave={scope.launch{dao.addExpense(it)};dialog=""})
- dialog=="stock"->StockForm(onClose={dialog=""},onSave={scope.launch{dao.addStock(it)};dialog=""})
- dialog.startsWith("payment:")->PaymentForm(dialog.substringAfter(":").toLongOrNull()?:0,onClose={dialog=""},onSave={scope.launch{dao.addPayment(it)};dialog=""})
- dialog.startsWith("status:")->StatusForm(onClose={dialog=""},onSave={s->scope.launch{dao.setStatus(dialog.substringAfter(":").toLong(),s)};dialog=""})
+ dialog=="measure"->MeasureForm(customers,onClose={dialog=""},onSave={scope.launch{dao.addMeasurement(it);syncCloudAfterChange()};dialog=""})
+ dialog=="order"->OrderForm(customers,onClose={dialog=""},onSave={scope.launch{dao.addOrder(it);syncCloudAfterChange()};dialog=""})
+ dialog=="expense"->ExpenseForm(onClose={dialog=""},onSave={scope.launch{dao.addExpense(it);syncCloudAfterChange()};dialog=""})
+ dialog=="stock"->StockForm(onClose={dialog=""},onSave={scope.launch{dao.addStock(it);syncCloudAfterChange()};dialog=""})
+ dialog.startsWith("payment:")->PaymentForm(dialog.substringAfter(":").toLongOrNull()?:0,onClose={dialog=""},onSave={scope.launch{dao.addPayment(it);syncCloudAfterChange()};dialog=""})
+ dialog.startsWith("status:")->StatusForm(onClose={dialog=""},onSave={s->scope.launch{dao.setStatus(dialog.substringAfter(":").toLong(),s);syncCloudAfterChange()};dialog=""})
  }
  }}
  }
