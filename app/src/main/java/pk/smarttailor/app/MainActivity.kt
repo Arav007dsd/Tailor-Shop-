@@ -168,7 +168,6 @@ fun TailorApp(db:SmartTailorDatabase){
  }
  }}
  }
-}
 @Composable fun StatCard(title:String,value:String){Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text(title);Text(value,style=MaterialTheme.typography.headlineMedium)}}}
 fun money(v:Double)="PKR "+String.format(Locale.US,"%,.0f",v)
 fun date(v:Long)=SimpleDateFormat("dd MMM yyyy",Locale.US).format(Date(v))
