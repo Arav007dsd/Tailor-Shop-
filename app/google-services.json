@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "590925995189-aoh5ek20b75jdlgl8e0gcaq77krculak.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "pk.smarttailor.app",
+            "certificate_hash": "124a153239a4c5db6fd8504ce409646cf60aec13"
+          }
+        },
+        {
           "client_id": "590925995189-e99o7o6n0pfc8ffdvtl63ehiql7k2iuf.apps.googleusercontent.com",
           "client_type": 3
         }
