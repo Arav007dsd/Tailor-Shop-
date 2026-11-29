@@ -1,6 +1,7 @@
 package pk.smarttailor.app
 
 import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,7 +55,7 @@ object FirebaseCloudBackup {
         require(bytes.size <= MAX_BACKUP_BYTES) { "Backup is larger than 20 MB." }
         FirebaseStorage.getInstance().reference
             .child("owners/$uid/smart-tailor-backup.json")
-            .putBytes(bytes).await()
+            .putBytes(bytes, StorageMetadata.Builder().setContentType("application/json").build()).await()
     }
 
     suspend fun restore(db: SmartTailorDatabase, uid: String) {
