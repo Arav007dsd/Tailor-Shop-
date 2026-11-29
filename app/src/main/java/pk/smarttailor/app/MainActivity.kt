@@ -1,5 +1,6 @@
 package pk.smarttailor.app
 
+import android.app.Activity
 import android.content.Intent
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
@@ -24,6 +25,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.tasks.await
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -108,6 +115,20 @@ class MainActivity:ComponentActivity(){
 @Composable
 fun TailorApp(db:SmartTailorDatabase){
  val ctx= LocalContext.current; val scope= rememberCoroutineScope(); val dao=db.dao()
+ var firebaseUser by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser) }
+ var cloudBusy by remember { mutableStateOf(false) }
+ var cloudMessage by remember { mutableStateOf("") }
+ val googleLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+  if(result.resultCode==Activity.RESULT_OK) scope.launch {
+   try {
+    val account=GoogleSignIn.getSignedInAccountFromIntent(result.data).getResult(ApiException::class.java)
+    val credential=GoogleAuthProvider.getCredential(account.idToken,null)
+    FirebaseAuth.getInstance().signInWithCredential(credential).await()
+    firebaseUser=FirebaseAuth.getInstance().currentUser
+    cloudMessage="Signed in successfully."
+   } catch(e:Exception) { cloudMessage="Google sign-in failed: ${e.localizedMessage ?: "Please check Firebase setup."}" }
+  }
+ }
  var urdu by remember { mutableStateOf(false) }; var tab by remember { mutableIntStateOf(0) }
  var dialog by remember { mutableStateOf("") }; var search by remember { mutableStateOf("") }
  val customers by (if(search.isBlank()) dao.customers() else dao.searchCustomers(search)).collectAsState(initial=emptyList())
@@ -158,7 +179,30 @@ fun TailorApp(db:SmartTailorDatabase){
   }
  2->Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)){LazyColumn{items(measurements,key={it.id}){m->val c=customers.find{it.id==m.customerId};Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){ListItem(headlineContent={Text("${c?.name?: "Customer"} • ${m.garment}")},supportingContent={Text("Chest ${m.chest} | Waist ${m.waist} | Shoulder ${m.shoulder} • ${date(m.measuredAt)}")})}}}}
  3->Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)){LazyColumn{items(orders,key={it.id}){o->val c=customers.find{it.id==o.customerId};val paid=o.advance+payments.filter{it.orderId==o.id}.sumOf{it.amount};Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){Column(Modifier.padding(10.dp)){Text("#${o.id} • ${c?.name?: "Customer"} • ${o.garment}",style=MaterialTheme.typography.titleMedium);Text("Qty ${o.quantity} | Total ${money(o.total)} | Paid ${money(paid)} | Due ${money((o.total-paid).coerceAtLeast(0.0))}");Text("Delivery: ${date(o.deliveryAt)} • ${o.status}");Row{TextButton(onClick={dialog="payment:${o.id}"}){Text("Add payment")};TextButton(onClick={dialog="status:${o.id}"}){Text("Update status")};TextButton(onClick={shareReceipt(ctx,o,c?.name?:"Customer",paid)}){Text("PDF slip")}}}}}}}
- 4->Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Business tools",style=MaterialTheme.typography.headlineSmall);Button(onClick={dialog="expense"},Modifier.fillMaxWidth()){Text("Add expense")};Button(onClick={dialog="stock"},Modifier.fillMaxWidth()){Text("Add inventory item")};Button(onClick={backupLauncher.launch("smart-tailor-backup.json")},Modifier.fillMaxWidth()){Text("Export backup")};Button(onClick={restoreLauncher.launch(arrayOf("application/json"))},Modifier.fillMaxWidth()){Text("Restore backup")};Text("Stock: ${stock.size} items • Payments: ${payments.size} • Expenses: ${expenses.size}");Text("Balance summary: ${money(orders.sumOf{it.total-it.advance-payments.filter{p->p.orderId==it.id}.sumOf{p->p.amount}})}")}
+ 4->Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Text("Business tools",style=MaterialTheme.typography.headlineSmall)
+  Button(onClick={dialog="expense"},Modifier.fillMaxWidth()){Text("Add expense")}
+  Button(onClick={dialog="stock"},Modifier.fillMaxWidth()){Text("Add inventory item")}
+  Text("Google account",style=MaterialTheme.typography.titleMedium)
+  Text(firebaseUser?.email ?: "Not signed in")
+  if(firebaseUser==null) Button(onClick={
+   try {
+    val webClientId=ctx.getString(R.string.default_web_client_id)
+    val options=GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).requestEmail().requestIdToken(webClientId).build()
+    googleLauncher.launch(GoogleSignIn.getClient(ctx,options).signInIntent)
+   } catch(e:Exception) { cloudMessage="Google sign-in setup required: ${e.localizedMessage}" }
+  },Modifier.fillMaxWidth()){Text("Sign in with Google")}
+  else {
+   Button(onClick={FirebaseAuth.getInstance().signOut();firebaseUser=null;cloudMessage="Signed out."},Modifier.fillMaxWidth()){Text("Sign out")}
+   Button(enabled=!cloudBusy,onClick={scope.launch { cloudBusy=true;cloudMessage="Uploading backup...";try{FirebaseCloudBackup.upload(db,firebaseUser!!.uid);cloudMessage="Cloud backup uploaded successfully."}catch(e:Exception){cloudMessage="Backup failed: ${e.localizedMessage ?: "Check Firebase Storage rules."}"}finally{cloudBusy=false} }},Modifier.fillMaxWidth()){Text("Back up to Google Cloud")}
+   Button(enabled=!cloudBusy,onClick={scope.launch { cloudBusy=true;cloudMessage="Restoring cloud backup...";try{FirebaseCloudBackup.restore(db,firebaseUser!!.uid);cloudMessage="Cloud backup restored successfully."}catch(e:Exception){cloudMessage="Restore failed: ${e.localizedMessage ?: "No backup found or rules not deployed."}"}finally{cloudBusy=false} }},Modifier.fillMaxWidth()){Text("Restore from Google Cloud")}
+  }
+  if(cloudMessage.isNotBlank()) Text(cloudMessage,style=MaterialTheme.typography.bodySmall)
+  Button(onClick={backupLauncher.launch("smart-tailor-backup.json")},Modifier.fillMaxWidth()){Text("Export local backup")}
+  Button(onClick={restoreLauncher.launch(arrayOf("application/json"))},Modifier.fillMaxWidth()){Text("Restore local backup")}
+  Text("Stock: ${stock.size} items • Payments: ${payments.size} • Expenses: ${expenses.size}")
+  Text("Balance summary: ${money(orders.sumOf{it.total-it.advance-payments.filter{p->p.orderId==it.id}.sumOf{p->p.amount}})}")
+ }
  }
 }
  when{
