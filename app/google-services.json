@@ -12,7 +12,12 @@
           "package_name": "pk.smarttailor.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "590925995189-e99o7o6n0pfc8ffdvtl63ehiql7k2iuf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCfiG5G3Bk7vvmkC0BZJIMWuZATx0UfZaY"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "590925995189-e99o7o6n0pfc8ffdvtl63ehiql7k2iuf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
