@@ -203,8 +203,8 @@ fun TailorApp(db:SmartTailorDatabase){
   },Modifier.fillMaxWidth()){Text("Sign in with Google")}
   else {
    Button(onClick={FirebaseAuth.getInstance().signOut();firebaseUser=null;cloudMessage="Signed out."},Modifier.fillMaxWidth()){Text("Sign out")}
-   Button(enabled=!cloudBusy,onClick={scope.launch { cloudBusy=true;cloudMessage="Uploading backup...";try{FirebaseCloudBackup.upload(db,firebaseUser!!.uid);cloudMessage="Cloud backup uploaded successfully."}catch(e:Exception){cloudMessage="Backup failed: ${e.localizedMessage ?: "Check Firebase Storage rules."}"}finally{cloudBusy=false} }},Modifier.fillMaxWidth()){Text("Back up to Google Cloud")}
-   Button(enabled=!cloudBusy,onClick={scope.launch { cloudBusy=true;cloudMessage="Restoring cloud backup...";try{FirebaseCloudBackup.restore(db,firebaseUser!!.uid);cloudMessage="Cloud backup restored successfully."}catch(e:Exception){cloudMessage="Restore failed: ${e.localizedMessage ?: "No backup found or rules not deployed."}"}finally{cloudBusy=false} }},Modifier.fillMaxWidth()){Text("Restore from Google Cloud")}
+   Button(enabled=!cloudBusy,onClick={scope.launch { cloudBusy=true;cloudMessage="Uploading backup...";try{FirebaseCloudBackup.upload(db,firebaseUser!!.uid);cloudMessage="Cloud backup uploaded successfully."}catch(e:Exception){cloudMessage="Backup failed: ${e.localizedMessage ?: "Check Firebase Storage rules."}"}finally{cloudBusy=false} }},modifier=Modifier.fillMaxWidth()){Text("Back up to Google Cloud")}
+   Button(enabled=!cloudBusy,onClick={scope.launch { cloudBusy=true;cloudMessage="Restoring cloud backup...";try{FirebaseCloudBackup.restore(db,firebaseUser!!.uid);cloudMessage="Cloud backup restored successfully."}catch(e:Exception){cloudMessage="Restore failed: ${e.localizedMessage ?: "No backup found or rules not deployed."}"}finally{cloudBusy=false} }},modifier=Modifier.fillMaxWidth()){Text("Restore from Google Cloud")}
   }
   if(cloudMessage.isNotBlank()) Text(cloudMessage,style=MaterialTheme.typography.bodySmall)
   Button(onClick={backupLauncher.launch("smart-tailor-backup.json")},Modifier.fillMaxWidth()){Text("Export local backup")}
