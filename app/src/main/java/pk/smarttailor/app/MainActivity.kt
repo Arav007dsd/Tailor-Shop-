@@ -178,7 +178,7 @@ fun TailorApp(db:SmartTailorDatabase){
           } else { dialog = "customer" }
          }) { Icon(Icons.Default.Chat, null) }
          IconButton(onClick = { dialog = "editCustomer:${c.id}" }) { Icon(Icons.Default.Edit, null) }
-         IconButton(onClick = { scope.launch { dao.deleteCustomerPayments(c.id); dao.deleteCustomerOrders(c.id); dao.deleteCustomerMeasurements(c.id); dao.deleteCustomer(c) } }) { Icon(Icons.Default.Delete, null) }
+         IconButton(onClick = { scope.launch { dao.deleteCustomerPayments(c.id); dao.deleteCustomerOrders(c.id); dao.deleteCustomerMeasurements(c.id); dao.deleteCustomer(c); syncCloudAfterChange() } }) { Icon(Icons.Default.Delete, null) }
         }
        }
       )
