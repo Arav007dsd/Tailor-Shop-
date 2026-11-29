@@ -128,14 +128,25 @@ fun TailorApp(db:SmartTailorDatabase){
   }
  }
  val googleLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-  if(result.resultCode==Activity.RESULT_OK) scope.launch {
+  if(result.resultCode != Activity.RESULT_OK) {
+   cloudMessage = "Google sign-in did not complete (resultCode=${result.resultCode}). Check Google Play services, internet, and OAuth SHA-1 setup, then try again."
+  } else scope.launch {
    try {
     val account=GoogleSignIn.getSignedInAccountFromIntent(result.data).getResult(ApiException::class.java)
-    val credential=GoogleAuthProvider.getCredential(account.idToken,null)
-    FirebaseAuth.getInstance().signInWithCredential(credential).await()
-    firebaseUser=FirebaseAuth.getInstance().currentUser
-    cloudMessage="Signed in successfully."
-   } catch(e:Exception) { cloudMessage="Google sign-in failed: ${e.localizedMessage ?: "Please check Firebase setup."}" }
+    val idToken=account.idToken
+    if(idToken.isNullOrBlank()) {
+     cloudMessage="Google account returned no ID token. Check that the Web OAuth client ID is configured in Firebase."
+    } else {
+     val credential=GoogleAuthProvider.getCredential(idToken,null)
+     FirebaseAuth.getInstance().signInWithCredential(credential).await()
+     firebaseUser=FirebaseAuth.getInstance().currentUser
+     cloudMessage="Signed in successfully as ${firebaseUser?.email ?: account.email ?: "Google user"}."
+    }
+   } catch(e:ApiException) {
+    cloudMessage="Google sign-in error (code ${e.statusCode}): ${e.status?.statusMessage ?: e.localizedMessage ?: "Check OAuth SHA-1 and Google provider settings."}"
+   } catch(e:Exception) {
+    cloudMessage="Firebase sign-in failed: ${e.localizedMessage ?: e.javaClass.simpleName}. Check Firebase Authentication Google provider."
+   }
   }
  }
  var urdu by remember { mutableStateOf(false) }; var tab by remember { mutableIntStateOf(0) }
