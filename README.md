@@ -24,7 +24,7 @@ Not yet implemented: full Urdu translation/RTL and saved language preference; me
 
 ## Firebase Google sign-in and cloud backup setup
 
-The Android client now includes Google sign-in and owner-UID-scoped cloud backup/restore controls. Cloud backup is user-triggered from **More → Back up to Google Cloud**; it is not continuous background sync.
+The Android client now includes Google sign-in and owner-UID-scoped cloud backup/restore controls. After Google sign-in and Firebase Storage setup, record changes trigger an owner-scoped cloud backup automatically. Manual backup and restore buttons are also available under **More**.
 
 1. In Firebase Console → Project settings → Your apps → Android app, add this debug SHA-1:
    `12:4A:15:32:39:A4:C5:DB:6F:D8:50:4C:E4:09:64:6C:F6:0A:EC:13`
@@ -37,5 +37,6 @@ The Android client now includes Google sign-in and owner-UID-scoped cloud backup
 Important:
 - The debug SHA-1 above is for this GitHub Actions debug build. A separately signed release APK has a different SHA-1 and needs its own fingerprint added in Firebase.
 - Cloud restore replaces the local app records after validating customer/order references. Keep an additional local JSON export before restoring.
-- This version performs explicit cloud backup/restore on demand. Automatic background syncing, biometric/PIN lock, delivery notifications, full Urdu localization, and complete QA are still not implemented.
+- Cloud backup uploads after record changes while signed in; if offline or Firebase is not configured, records remain on the phone and the status message reports the cloud failure. It is not a continuously running background sync service.
+- Biometric/PIN lock, delivery notifications, full Urdu localization, and complete real-device QA are still not implemented.
 - Never commit private service-account keys, passwords, or real customer records.
