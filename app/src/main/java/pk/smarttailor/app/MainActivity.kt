@@ -129,7 +129,29 @@ fun TailorApp(db:SmartTailorDatabase){
  Scaffold(topBar={TopAppBar(title={Text("SMART TAILOR")},actions={TextButton(onClick={urdu=!urdu}){Text(if(urdu)"English" else "اردو")}})},bottomBar={NavigationBar{labels.forEachIndexed{i,l->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Icon(listOf(Icons.Default.Home,Icons.Default.People,Icons.Default.Straighten,Icons.Default.Receipt,Icons.Default.MoreHoriz)[i],null)},label={Text(l)})}}},floatingActionButton={if(tab in 1..4)FloatingActionButton(onClick={dialog=when(tab){1->"customer";2->"measure";3->"order";else->"more"}}){Icon(Icons.Default.Add,null)}}){pad->
  when(tab){
  0->Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(if(urdu)"کاروباری ڈیش بورڈ" else "Business Dashboard",style=MaterialTheme.typography.headlineSmall);StatCard("Customers",count.toString());StatCard("Orders",orders.size.toString());StatCard("Outstanding",money(orders.sumOf{(it.total-it.advance).coerceAtLeast(0.0)}));StatCard("Expenses",money(expenses.sumOf{it.amount}));Text("Upcoming / active orders",style=MaterialTheme.typography.titleMedium);orders.filter{it.status!="Delivered"&&it.status!="Cancelled"}.take(6).forEach{Text("#${it.id}  ${it.garment} • ${it.status} • ${date(it.deliveryAt)}")}}
- 1->Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)){OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),label={Text(if(urdu)"نام یا فون تلاش کریں" else "Search customer")});LazyColumn{items(customers,key={it.id}){c->Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){ListItem(headlineContent={Text(c.name)},supportingContent={Text("ST-%05d • %s • %s".format(c.id,c.phone,c.city))},trailingContent={Row{IconButton(onClick={if(c.whatsapp.isNotBlank())try{ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+c.whatsapp.filter{it.isDigit()})))}catch(_:Exception){})else dialog="customer"}){Icon(Icons.Default.Chat,null)};IconButton(onClick={scope.launch{dao.deleteCustomer(c)}}){Icon(Icons.Default.Delete,null)}}})}}}}
+ 1 -> Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)) {
+   OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text(if (urdu) "نام یا فون تلاش کریں" else "Search customer") })
+   LazyColumn {
+    items(customers, key = { it.id }) { c ->
+     Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+      ListItem(
+       headlineContent = { Text(c.name) },
+       supportingContent = { Text("ST-%05d • %s • %s".format(c.id, c.phone, c.city)) },
+       trailingContent = {
+        Row {
+         IconButton(onClick = {
+          if (c.whatsapp.isNotBlank()) {
+           try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + c.whatsapp.filter { ch -> ch.isDigit() }))) } catch (_: Exception) {}
+          } else { dialog = "customer" }
+         }) { Icon(Icons.Default.Chat, null) }
+         IconButton(onClick = { scope.launch { dao.deleteCustomer(c) } }) { Icon(Icons.Default.Delete, null) }
+        }
+       }
+      )
+     }
+    }
+   }
+  }
  2->Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)){LazyColumn{items(measurements,key={it.id}){m->val c=customers.find{it.id==m.customerId};Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){ListItem(headlineContent={Text("${c?.name?: "Customer"} • ${m.garment}")},supportingContent={Text("Chest ${m.chest} | Waist ${m.waist} | Shoulder ${m.shoulder} • ${date(m.measuredAt)}")})}}}}
  3->Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)){LazyColumn{items(orders,key={it.id}){o->val c=customers.find{it.id==o.customerId};val paid=o.advance+payments.filter{it.orderId==o.id}.sumOf{it.amount};Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){Column(Modifier.padding(10.dp)){Text("#${o.id} • ${c?.name?: "Customer"} • ${o.garment}",style=MaterialTheme.typography.titleMedium);Text("Qty ${o.quantity} | Total ${money(o.total)} | Paid ${money(paid)} | Due ${money((o.total-paid).coerceAtLeast(0.0))}");Text("Delivery: ${date(o.deliveryAt)} • ${o.status}");Row{TextButton(onClick={dialog="payment:${o.id}"}){Text("Add payment")};TextButton(onClick={dialog="status:${o.id}"}){Text("Update status")};TextButton(onClick={shareReceipt(ctx,o,c?.name?:"Customer",paid)}){Text("PDF slip")}}}}}}}
  4->Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text("Business tools",style=MaterialTheme.typography.headlineSmall);Button(onClick={dialog="expense"},Modifier.fillMaxWidth()){Text("Add expense")};Button(onClick={dialog="stock"},Modifier.fillMaxWidth()){Text("Add inventory item")};Button(onClick={backupLauncher.launch("smart-tailor-backup.json")},Modifier.fillMaxWidth()){Text("Export backup")};Button(onClick={restoreLauncher.launch(arrayOf("application/json"))},Modifier.fillMaxWidth()){Text("Restore backup")};Text("Stock: ${stock.size} items • Payments: ${payments.size} • Expenses: ${expenses.size}");Text("Balance summary: ${money(orders.sumOf{it.total-it.advance-payments.filter{p->p.orderId==it.id}.sumOf{p->p.amount}})}")}
