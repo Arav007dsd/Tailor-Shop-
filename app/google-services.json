@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "590925995189",
+    "project_id": "smart-tailor-6887e",
+    "storage_bucket": "smart-tailor-6887e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:590925995189:android:ccd5346419bc0bca2172fc",
+        "android_client_info": {
+          "package_name": "pk.smarttailor.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCfiG5G3Bk7vvmkC0BZJIMWuZATx0UfZaY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
