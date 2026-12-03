@@ -11,6 +11,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -159,6 +164,7 @@ fun TailorApp(db:SmartTailorDatabase){
    cloudMessage = "Google/Firebase sign-in failed: ${e.localizedMessage ?: e.javaClass.simpleName}. If error code 10 appears, the APK signing SHA-1 must be added in Firebase."
   }
  }
+ var showBrandSplash by remember { mutableStateOf(true) }; LaunchedEffect(Unit) { delay(1400); showBrandSplash = false }
  var urdu by remember { mutableStateOf(false) }; var tab by remember { mutableIntStateOf(0) }
  var dialog by remember { mutableStateOf("") }; var search by remember { mutableStateOf("") }
  val customers by (if(search.isBlank()) dao.customers() else dao.searchCustomers(search)).collectAsState(initial=emptyList())
@@ -179,7 +185,18 @@ fun TailorApp(db:SmartTailorDatabase){
  }catch(e:Exception){}}}
  val labels=if(urdu)listOf("ہوم","گاہک","ناپ","آرڈرز","مزید")else listOf("Home","Customers","Measures","Orders","More")
  CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if(urdu) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr){
- MaterialTheme(colorScheme=darkColorScheme(primary=androidx.compose.ui.graphics.Color(0xFFFF8A00),onPrimary=androidx.compose.ui.graphics.Color(0xFF1B1208),secondary=androidx.compose.ui.graphics.Color(0xFFFFB74D),background=androidx.compose.ui.graphics.Color(0xFF101010),surface=androidx.compose.ui.graphics.Color(0xFF1B1B1B),onSurface=androidx.compose.ui.graphics.Color(0xFFF5F5F5),surfaceVariant=androidx.compose.ui.graphics.Color(0xFF29231D))){
+ MaterialTheme(colorScheme=darkColorScheme(primary=androidx.compose.ui.graphics.Color(0xFFFF8A00),onPrimary=androidx.compose.ui.graphics.Color(0xFF1B1208),secondary=androidx.compose.ui.graphics.Color(0xFFFFB74D),background=androidx.compose.ui.graphics.Color(0xFF101010),surface=androidx.compose.ui.graphics.Color(0xFF1B1B1B),onSurface=androidx.compose.ui.graphics.Color(0xFFF5F5F5),surfaceVariant=androidx.compose.ui.graphics.Color(0xFF29231D)){
+ if (showBrandSplash) {
+  Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF101010)), contentAlignment=Alignment.Center) {
+   Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(14.dp)) {
+    Box(Modifier.size(104.dp).background(androidx.compose.ui.graphics.Color(0xFFFF8A00), shape=MaterialTheme.shapes.extraLarge), contentAlignment=Alignment.Center) {
+     Text("B", color=androidx.compose.ui.graphics.Color(0xFF111111), style=MaterialTheme.typography.displayLarge, fontWeight=FontWeight.Black)
+    }
+    Text("BIG BOSS TAILORS", color=androidx.compose.ui.graphics.Color(0xFFFF8A00), style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.ExtraBold, textAlign=TextAlign.Center)
+    Text("YOUR TAILOR SHOP, ORGANIZED", color=androidx.compose.ui.graphics.Color(0xFFBDBDBD), style=MaterialTheme.typography.labelMedium, textAlign=TextAlign.Center)
+   }
+  }
+ } else {
  Scaffold(topBar={TopAppBar(title={Text("BIG BOSS TAILORS")},actions={TextButton(onClick={urdu=!urdu}){Text(if(urdu)"English" else "اردو")}})},bottomBar={NavigationBar{labels.forEachIndexed{i,l->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Icon(listOf(Icons.Default.Home,Icons.Default.People,Icons.Default.Straighten,Icons.Default.Receipt,Icons.Default.MoreHoriz)[i],null)},label={Text(l)})}}},floatingActionButton={if(tab in 1..4)FloatingActionButton(onClick={dialog=when(tab){1->"customer";2->"measure";3->"order";else->"more"}}){Icon(Icons.Default.Add,null)}}){pad->
  when(tab){
  0->Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(if(urdu)"کاروباری ڈیش بورڈ" else "Business Dashboard",style=MaterialTheme.typography.headlineSmall);StatCard("Customers",count.toString());StatCard("Orders",orders.size.toString());StatCard("Outstanding",money(orders.sumOf{(it.total-it.advance).coerceAtLeast(0.0)}));StatCard("Expenses",money(expenses.sumOf{it.amount}));Text("Upcoming / active orders",style=MaterialTheme.typography.titleMedium);orders.filter{it.status!="Delivered"&&it.status!="Cancelled"}.take(6).forEach{Text("#${it.id}  ${it.garment} • ${it.status} • ${date(it.deliveryAt)}")}}
@@ -242,6 +259,7 @@ fun TailorApp(db:SmartTailorDatabase){
  dialog=="stock"->StockForm(onClose={dialog=""},onSave={scope.launch{dao.addStock(it);syncCloudAfterChange()};dialog=""})
  dialog.startsWith("payment:")->PaymentForm(dialog.substringAfter(":").toLongOrNull()?:0,onClose={dialog=""},onSave={scope.launch{dao.addPayment(it);syncCloudAfterChange()};dialog=""})
  dialog.startsWith("status:")->StatusForm(onClose={dialog=""},onSave={s->scope.launch{dao.setStatus(dialog.substringAfter(":").toLong(),s);syncCloudAfterChange()};dialog=""})
+ }
  }
  }}
  }
