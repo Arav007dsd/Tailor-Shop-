@@ -198,14 +198,19 @@ fun TailorApp(db:SmartTailorDatabase){
  val labels=if(urdu)listOf("ہوم","گاہک","ناپ","آرڈرز","مزید")else listOf("Home","Customers","Measures","Orders","More")
  CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if(urdu) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr){
  MaterialTheme(colorScheme=darkColorScheme(primary=androidx.compose.ui.graphics.Color(0xFFFF8A00),onPrimary=androidx.compose.ui.graphics.Color(0xFF1B1208),secondary=androidx.compose.ui.graphics.Color(0xFFFFB74D),background=androidx.compose.ui.graphics.Color(0xFF101010),surface=androidx.compose.ui.graphics.Color(0xFF1B1B1B),onSurface=androidx.compose.ui.graphics.Color(0xFFF5F5F5),surfaceVariant=androidx.compose.ui.graphics.Color(0xFF29231D)){
- if (showBrandSplash) {
+ if (firebaseUser == null) {
   Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF101010)), contentAlignment=Alignment.Center) {
-   Column(horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(14.dp)) {
-    Box(Modifier.size(104.dp).background(androidx.compose.ui.graphics.Color(0xFFFF8A00), shape=MaterialTheme.shapes.extraLarge), contentAlignment=Alignment.Center) {
+   Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement=Arrangement.spacedBy(18.dp)) {
+    Box(Modifier.size(96.dp).background(androidx.compose.ui.graphics.Color(0xFFFF8A00), shape=MaterialTheme.shapes.extraLarge), contentAlignment=Alignment.Center) {
      Text("B", color=androidx.compose.ui.graphics.Color(0xFF111111), style=MaterialTheme.typography.displayLarge, fontWeight=FontWeight.Black)
     }
     Text("BIG BOSS TAILORS", color=androidx.compose.ui.graphics.Color(0xFFFF8A00), style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.ExtraBold, textAlign=TextAlign.Center)
-    Text("YOUR TAILOR SHOP, ORGANIZED", color=androidx.compose.ui.graphics.Color(0xFFBDBDBD), style=MaterialTheme.typography.labelMedium, textAlign=TextAlign.Center)
+    Text(if(urdu) "ایپ استعمال کرنے سے پہلے اپنے گوگل اکاؤنٹ سے سائن اِن کریں" else "Sign in with your Google account to continue", color=MaterialTheme.colorScheme.onSurface, textAlign=TextAlign.Center, style=MaterialTheme.typography.bodyLarge)
+    Button(onClick={scope.launch { signInWithGoogle() }}, modifier=Modifier.fillMaxWidth().height(54.dp), enabled=!cloudBusy) {
+     Text(if(cloudBusy) { if(urdu) "براہِ کرم انتظار کریں..." else "Please wait..." } else { if(urdu) "گوگل کے ساتھ سائن اِن کریں" else "Continue with Google" })
+    }
+    TextButton(onClick={urdu=!urdu}) { Text(if(urdu) "English" else "اردو", color=MaterialTheme.colorScheme.primary) }
+    if(cloudMessage.isNotBlank()) Text(cloudMessage, color=MaterialTheme.colorScheme.error, textAlign=TextAlign.Center, style=MaterialTheme.typography.bodySmall)
    }
   }
  } else {
