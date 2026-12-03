@@ -36,6 +36,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
@@ -144,10 +145,22 @@ fun TailorApp(db:SmartTailorDatabase){
     .setServerClientId(webClientId)
     .setAutoSelectEnabled(false)
     .build()
+   val credentialManager = CredentialManager.create(ctx)
    val request = GetCredentialRequest.Builder()
     .addCredentialOption(googleOption)
     .build()
-   val result = CredentialManager.create(ctx).getCredential(ctx, request)
+   // If there is no previously available Google credential, launch the explicit
+   // Sign in with Google flow so the user can choose an account.
+   val result = try {
+    credentialManager.getCredential(ctx, request)
+   } catch (e: GetCredentialException) {
+    if (e.type != GetCredentialException.TYPE_NO_CREDENTIAL) throw e
+    val signInOption = GetSignInWithGoogleOption.Builder(webClientId).build()
+    val signInRequest = GetCredentialRequest.Builder()
+     .addCredentialOption(signInOption)
+     .build()
+    credentialManager.getCredential(ctx, signInRequest)
+   }
    val credential = result.credential
    if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
     val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
@@ -197,7 +210,7 @@ fun TailorApp(db:SmartTailorDatabase){
    }
   }
  } else {
- Scaffold(topBar={TopAppBar(title={Text("BIG BOSS TAILORS")},actions={TextButton(onClick={urdu=!urdu}){Text(if(urdu)"English" else "اردو")}})},bottomBar={NavigationBar{labels.forEachIndexed{i,l->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Icon(listOf(Icons.Default.Home,Icons.Default.People,Icons.Default.Straighten,Icons.Default.Receipt,Icons.Default.MoreHoriz)[i],null)},label={Text(l)})}}},floatingActionButton={if(tab in 1..4)FloatingActionButton(onClick={dialog=when(tab){1->"customer";2->"measure";3->"order";else->"more"}}){Icon(Icons.Default.Add,null)}}){pad->
+ Scaffold(topBar={TopAppBar(title={Text("BIG BOSS TAILORS")},actions={TextButton(onClick={urdu=!urdu}){Text(if(urdu)"English" else "اردو")}})},bottomBar={NavigationBar{labels.forEachIndexed{i,l->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Icon(listOf(Icons.Default.Home,Icons.Default.People,Icons.Default.Straighten,Icons.Default.Receipt,Icons.Default.MoreHoriz)[i],null)},label={Text(l)})}}},floatingActionButton={if(tab in 1..4)FloatingActionButton(containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary,onClick={dialog=when(tab){1->"customer";2->"measure";3->"order";else->"more"}}){Icon(Icons.Default.Add,null)}}){pad->
  when(tab){
  0->Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(if(urdu)"کاروباری ڈیش بورڈ" else "Business Dashboard",style=MaterialTheme.typography.headlineSmall);StatCard("Customers",count.toString());StatCard("Orders",orders.size.toString());StatCard("Outstanding",money(orders.sumOf{(it.total-it.advance).coerceAtLeast(0.0)}));StatCard("Expenses",money(expenses.sumOf{it.amount}));Text("Upcoming / active orders",style=MaterialTheme.typography.titleMedium);orders.filter{it.status!="Delivered"&&it.status!="Cancelled"}.take(6).forEach{Text("#${it.id}  ${it.garment} • ${it.status} • ${date(it.deliveryAt)}")}}
  1 -> Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)) {
