@@ -26,9 +26,12 @@ import androidx.core.content.FileProvider
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.tasks.await
-import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions
-import com.google.android.gms.common.api.ApiException
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.launch
@@ -127,26 +130,33 @@ fun TailorApp(db:SmartTailorDatabase){
    cloudMessage="Saved on this phone. Cloud backup needs attention: ${e.localizedMessage ?: "Check internet and Firebase Storage setup."}"
   }
  }
- val googleLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-  if(result.resultCode != Activity.RESULT_OK) {
-   cloudMessage = "Google sign-in did not complete (resultCode=${result.resultCode}). Check Google Play services, internet, and OAuth SHA-1 setup, then try again."
-  } else scope.launch {
-   try {
-    val account=GoogleSignIn.getSignedInAccountFromIntent(result.data).getResult(ApiException::class.java)
-    val idToken=account.idToken
-    if(idToken.isNullOrBlank()) {
-     cloudMessage="Google account returned no ID token. Check that the Web OAuth client ID is configured in Firebase."
-    } else {
-     val credential=GoogleAuthProvider.getCredential(idToken,null)
-     FirebaseAuth.getInstance().signInWithCredential(credential).await()
-     firebaseUser=FirebaseAuth.getInstance().currentUser
-     cloudMessage="Signed in successfully as ${firebaseUser?.email ?: account.email ?: "Google user"}."
-    }
-   } catch(e:ApiException) {
-    cloudMessage="Google sign-in error (code ${e.statusCode}): ${e.status?.statusMessage ?: e.localizedMessage ?: "Check OAuth SHA-1 and Google provider settings."}"
-   } catch(e:Exception) {
-    cloudMessage="Firebase sign-in failed: ${e.localizedMessage ?: e.javaClass.simpleName}. Check Firebase Authentication Google provider."
+ suspend fun signInWithGoogle() {
+  cloudMessage = "Connecting to Google..."
+  try {
+   val webClientId = ctx.getString(R.string.default_web_client_id)
+   val googleOption = GetGoogleIdOption.Builder()
+    .setFilterByAuthorizedAccounts(false)
+    .setServerClientId(webClientId)
+    .setAutoSelectEnabled(false)
+    .build()
+   val request = GetCredentialRequest.Builder()
+    .addCredentialOption(googleOption)
+    .build()
+   val result = CredentialManager.create(ctx).getCredential(ctx, request)
+   val credential = result.credential
+   if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+    val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
+    val firebaseCredential = GoogleAuthProvider.getCredential(googleCredential.idToken, null)
+    FirebaseAuth.getInstance().signInWithCredential(firebaseCredential).await()
+    firebaseUser = FirebaseAuth.getInstance().currentUser
+    cloudMessage = "Google account connected: ${firebaseUser?.email ?: "Account"}"
+   } else {
+    cloudMessage = "Google returned an unsupported sign-in credential. Please try again."
    }
+  } catch (e: GetCredentialException) {
+   cloudMessage = "Google sign-in could not finish: ${e.type}. Check internet, Google Play services, and Firebase OAuth SHA-1 settings."
+  } catch (e: Exception) {
+   cloudMessage = "Google/Firebase sign-in failed: ${e.localizedMessage ?: e.javaClass.simpleName}. If error code 10 appears, the APK signing SHA-1 must be added in Firebase."
   }
  }
  var urdu by remember { mutableStateOf(false) }; var tab by remember { mutableIntStateOf(0) }
@@ -169,8 +179,8 @@ fun TailorApp(db:SmartTailorDatabase){
  }catch(e:Exception){}}}
  val labels=if(urdu)listOf("ہوم","گاہک","ناپ","آرڈرز","مزید")else listOf("Home","Customers","Measures","Orders","More")
  CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if(urdu) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr){
- MaterialTheme(colorScheme=lightColorScheme(primary=androidx.compose.ui.graphics.Color(0xFF18324D),secondary=androidx.compose.ui.graphics.Color(0xFFC5A45D))){
- Scaffold(topBar={TopAppBar(title={Text("SMART TAILOR")},actions={TextButton(onClick={urdu=!urdu}){Text(if(urdu)"English" else "اردو")}})},bottomBar={NavigationBar{labels.forEachIndexed{i,l->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Icon(listOf(Icons.Default.Home,Icons.Default.People,Icons.Default.Straighten,Icons.Default.Receipt,Icons.Default.MoreHoriz)[i],null)},label={Text(l)})}}},floatingActionButton={if(tab in 1..4)FloatingActionButton(onClick={dialog=when(tab){1->"customer";2->"measure";3->"order";else->"more"}}){Icon(Icons.Default.Add,null)}}){pad->
+ MaterialTheme(colorScheme=darkColorScheme(primary=androidx.compose.ui.graphics.Color(0xFFFF8A00),onPrimary=androidx.compose.ui.graphics.Color(0xFF1B1208),secondary=androidx.compose.ui.graphics.Color(0xFFFFB74D),background=androidx.compose.ui.graphics.Color(0xFF101010),surface=androidx.compose.ui.graphics.Color(0xFF1B1B1B),onSurface=androidx.compose.ui.graphics.Color(0xFFF5F5F5),surfaceVariant=androidx.compose.ui.graphics.Color(0xFF29231D))){
+ Scaffold(topBar={TopAppBar(title={Text("BIG BOSS TAILORS")},actions={TextButton(onClick={urdu=!urdu}){Text(if(urdu)"English" else "اردو")}})},bottomBar={NavigationBar{labels.forEachIndexed{i,l->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Icon(listOf(Icons.Default.Home,Icons.Default.People,Icons.Default.Straighten,Icons.Default.Receipt,Icons.Default.MoreHoriz)[i],null)},label={Text(l)})}}},floatingActionButton={if(tab in 1..4)FloatingActionButton(onClick={dialog=when(tab){1->"customer";2->"measure";3->"order";else->"more"}}){Icon(Icons.Default.Add,null)}}){pad->
  when(tab){
  0->Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){Text(if(urdu)"کاروباری ڈیش بورڈ" else "Business Dashboard",style=MaterialTheme.typography.headlineSmall);StatCard("Customers",count.toString());StatCard("Orders",orders.size.toString());StatCard("Outstanding",money(orders.sumOf{(it.total-it.advance).coerceAtLeast(0.0)}));StatCard("Expenses",money(expenses.sumOf{it.amount}));Text("Upcoming / active orders",style=MaterialTheme.typography.titleMedium);orders.filter{it.status!="Delivered"&&it.status!="Cancelled"}.take(6).forEach{Text("#${it.id}  ${it.garment} • ${it.status} • ${date(it.deliveryAt)}")}}
  1 -> Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)) {
@@ -197,25 +207,19 @@ fun TailorApp(db:SmartTailorDatabase){
     }
    }
   }
- 2->Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)){LazyColumn{items(measurements,key={it.id}){m->val c=customers.find{it.id==m.customerId};Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){ListItem(headlineContent={Text("${c?.name?: "Customer"} • ${m.garment}")},supportingContent={Text("Chest ${m.chest} | Waist ${m.waist} | Shoulder ${m.shoulder} • ${date(m.measuredAt)}")})}}}}
+ 2->Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)){LazyColumn{items(measurements,key={it.id}){m->val c=customers.find{it.id==m.customerId};Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){ListItem(headlineContent={Text("${c?.name?: "Customer"} • ${m.garment}")},supportingContent={Text(if(urdu)"سینہ ${m.chest} | کمر ${m.waist} | کندھا ${m.shoulder} • ${date(m.measuredAt)}" else "Chest ${m.chest} | Waist ${m.waist} | Shoulder ${m.shoulder} • ${date(m.measuredAt)}")})}}}}
  3->Column(Modifier.padding(pad).fillMaxSize().padding(12.dp)){LazyColumn{items(orders,key={it.id}){o->val c=customers.find{it.id==o.customerId};val paid=o.advance+payments.filter{it.orderId==o.id}.sumOf{it.amount};Card(Modifier.fillMaxWidth().padding(vertical=4.dp)){Column(Modifier.padding(10.dp)){Text("#${o.id} • ${c?.name?: "Customer"} • ${o.garment}",style=MaterialTheme.typography.titleMedium);Text("Qty ${o.quantity} | Total ${money(o.total)} | Paid ${money(paid)} | Due ${money((o.total-paid).coerceAtLeast(0.0))}");Text("Delivery: ${date(o.deliveryAt)} • ${o.status}");Row{TextButton(onClick={dialog="payment:${o.id}"}){Text("Add payment")};TextButton(onClick={dialog="status:${o.id}"}){Text("Update status")};TextButton(onClick={shareReceipt(ctx,o,c?.name?:"Customer",paid)}){Text("PDF slip")}}}}}}}
  4->Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Text("Business tools",style=MaterialTheme.typography.headlineSmall)
   Button(onClick={dialog="expense"},Modifier.fillMaxWidth()){Text("Add expense")}
   Button(onClick={dialog="stock"},Modifier.fillMaxWidth()){Text("Add inventory item")}
-  Text("Google account",style=MaterialTheme.typography.titleMedium)
-  Text(firebaseUser?.email ?: "Not signed in")
-  if(firebaseUser==null) Button(onClick={
-   try {
-    val webClientId=ctx.getString(R.string.default_web_client_id)
-    val options=GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).requestEmail().requestIdToken(webClientId).build()
-    googleLauncher.launch(GoogleSignIn.getClient(ctx,options).signInIntent)
-   } catch(e:Exception) { cloudMessage="Google sign-in setup required: ${e.localizedMessage}" }
-  },Modifier.fillMaxWidth()){Text("Sign in with Google")}
+  Text(if(urdu)"گوگل اکاؤنٹ" else "Google account",style=MaterialTheme.typography.titleMedium)
+  Text(firebaseUser?.email ?: if(urdu)"سائن اِن نہیں ہے" else "Not signed in")
+  if(firebaseUser==null) Button(onClick={scope.launch { signInWithGoogle() }},Modifier.fillMaxWidth()){Text(if(urdu)"گوگل کے ساتھ سائن اِن کریں" else "Continue with Google") }
   else {
    Button(onClick={FirebaseAuth.getInstance().signOut();firebaseUser=null;cloudMessage="Signed out."},Modifier.fillMaxWidth()){Text("Sign out")}
-   Button(enabled=!cloudBusy,onClick={scope.launch { cloudBusy=true;cloudMessage="Uploading backup...";try{FirebaseCloudBackup.upload(db,firebaseUser!!.uid);cloudMessage="Cloud backup uploaded successfully."}catch(e:Exception){cloudMessage="Backup failed: ${e.localizedMessage ?: "Check Firebase Storage rules."}"}finally{cloudBusy=false} }},modifier=Modifier.fillMaxWidth()){Text("Back up to Google Cloud")}
-   Button(enabled=!cloudBusy,onClick={scope.launch { cloudBusy=true;cloudMessage="Restoring cloud backup...";try{FirebaseCloudBackup.restore(db,firebaseUser!!.uid);cloudMessage="Cloud backup restored successfully."}catch(e:Exception){cloudMessage="Restore failed: ${e.localizedMessage ?: "No backup found or rules not deployed."}"}finally{cloudBusy=false} }},modifier=Modifier.fillMaxWidth()){Text("Restore from Google Cloud")}
+   Button(enabled=!cloudBusy,onClick={scope.launch { cloudBusy=true;cloudMessage="Uploading backup...";try{FirebaseCloudBackup.upload(db,firebaseUser!!.uid);cloudMessage="Cloud backup uploaded successfully."}catch(e:Exception){cloudMessage="Backup failed: ${e.localizedMessage ?: "Check Firebase Storage rules."}"}finally{cloudBusy=false} }},modifier=Modifier.fillMaxWidth()){Text(if(urdu)"گوگل کلاؤڈ پر بیک اَپ" else "Back up to Google Cloud")}
+   Button(enabled=!cloudBusy,onClick={scope.launch { cloudBusy=true;cloudMessage="Restoring cloud backup...";try{FirebaseCloudBackup.restore(db,firebaseUser!!.uid);cloudMessage="Cloud backup restored successfully."}catch(e:Exception){cloudMessage="Restore failed: ${e.localizedMessage ?: "No backup found or rules not deployed."}"}finally{cloudBusy=false} }},modifier=Modifier.fillMaxWidth()){Text(if(urdu)"گوگل کلاؤڈ سے بحال کریں" else "Restore from Google Cloud")}
   }
   if(cloudMessage.isNotBlank()) Text(cloudMessage,style=MaterialTheme.typography.bodySmall)
   Button(onClick={backupLauncher.launch("smart-tailor-backup.json")},Modifier.fillMaxWidth()){Text("Export local backup")}
@@ -232,7 +236,7 @@ fun TailorApp(db:SmartTailorDatabase){
   val editing=customers.firstOrNull{it.id==editId}
   if(editing!=null) CustomerForm(existing=editing,onClose={dialog=""},onSave={scope.launch{dao.updateCustomer(it);syncCloudAfterChange()};dialog=""})
  }
- dialog=="measure"->MeasureForm(customers,onClose={dialog=""},onSave={scope.launch{dao.addMeasurement(it);syncCloudAfterChange()};dialog=""})
+ dialog=="measure"->MeasureForm(customers,urdu,onClose={dialog=""},onSave={scope.launch{dao.addMeasurement(it);syncCloudAfterChange()};dialog=""})
  dialog=="order"->OrderForm(customers,onClose={dialog=""},onSave={scope.launch{dao.addOrder(it);syncCloudAfterChange()};dialog=""})
  dialog=="expense"->ExpenseForm(onClose={dialog=""},onSave={scope.launch{dao.addExpense(it);syncCloudAfterChange()};dialog=""})
  dialog=="stock"->StockForm(onClose={dialog=""},onSave={scope.launch{dao.addStock(it);syncCloudAfterChange()};dialog=""})
@@ -246,11 +250,11 @@ fun money(v:Double)="PKR "+String.format(Locale.US,"%,.0f",v)
 fun date(v:Long)=SimpleDateFormat("dd MMM yyyy",Locale.US).format(Date(v))
 @Composable fun Field(label:String,value:String,onChange:(String)->Unit){OutlinedTextField(value,onChange,Modifier.fillMaxWidth(),label={Text(label)},singleLine=true)}
 @Composable fun FormDialog(title:String,onClose:()->Unit,content:@Composable ColumnScope.()->Unit,save:()->Unit){AlertDialog(onDismissRequest=onClose,title={Text(title)},text={Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp),content=content)},confirmButton={TextButton(onClick=save){Text("Save")}},dismissButton={TextButton(onClick=onClose){Text("Cancel")}})}
-@Composable fun CustomerForm(existing:Customer?=null,onClose:()->Unit,onSave:(Customer)->Unit){var n by remember(existing?.id){mutableStateOf(existing?.name?:"")};var f by remember(existing?.id){mutableStateOf(existing?.fatherName?:"")};var p by remember(existing?.id){mutableStateOf(existing?.phone?:"")};var w by remember(existing?.id){mutableStateOf(existing?.whatsapp?:"")};var a by remember(existing?.id){mutableStateOf(existing?.address?:"")};var city by remember(existing?.id){mutableStateOf(existing?.city?:"")};var notes by remember(existing?.id){mutableStateOf(existing?.notes?:"")};FormDialog(if(existing==null)"New customer" else "Edit customer",onClose,{Field("Full name *",n){n=it};Field("Father / husband name",f){f=it};Field("Phone",p){p=it};Field("WhatsApp number (country code)",w){w=it};Field("Address",a){a=it};Field("City",city){city=it};Field("Notes",notes){notes=it}},{if(n.isNotBlank())onSave(Customer(id=existing?.id?:0,name=n.trim(),fatherName=f,phone=p,whatsapp=w,address=a,city=city,notes=notes,createdAt=existing?.createdAt?:System.currentTimeMillis()))})}
-@Composable fun MeasureForm(customers:List<Customer>,onClose:()->Unit,onSave:(Measurement)->Unit){var cid by remember{mutableStateOf(customers.firstOrNull()?.id?.toString()?:"")};var gender by remember{mutableStateOf("Men")};var garment by remember{mutableStateOf("Shalwar Kameez")};var chest by remember{mutableStateOf("")};var waist by remember{mutableStateOf("")};var hip by remember{mutableStateOf("")};var shoulder by remember{mutableStateOf("")};var sleeve by remember{mutableStateOf("")};var length by remember{mutableStateOf("")};var neck by remember{mutableStateOf("")};var inseam by remember{mutableStateOf("")};var trouser by remember{mutableStateOf("")};var arm by remember{mutableStateOf("")};var notes by remember{mutableStateOf("")};FormDialog("Save measurements",onClose,{Text("Customer ID");Row{customers.forEach{c->TextButton(onClick={cid=c.id.toString()}){Text(c.name)}}};Text("Selected: $cid");Row{TextButton(onClick={gender="Men"}){Text("Men")};TextButton(onClick={gender="Women"}){Text("Women")}};Field("Garment type",garment){garment=it};Field("Chest / Bust",chest){chest=it};Field("Waist",waist){waist=it};Field("Hip",hip){hip=it};Field("Shoulder",shoulder){shoulder=it};Field("Sleeve",sleeve){sleeve=it};Field("Shirt / Kameez length",length){length=it};Field("Neck",neck){neck=it};Field("Inseam",inseam){inseam=it};Field("Trouser length",trouser){trouser=it};Field("Armhole",arm){arm=it};Field("Notes",notes){notes=it}},{val id=cid.toLongOrNull();if(id!=null)onSave(Measurement(customerId=id,gender=gender,garment=garment,chest=chest,waist=waist,hip=hip,shoulder=shoulder,sleeve=sleeve,shirtLength=length,neck=neck,inseam=inseam,trouserLength=trouser,armhole=arm,notes=notes))})}
+@Composable fun CustomerForm(existing:Customer?=null,onClose:()->Unit,onSave:(Customer)->Unit){var n by remember(existing?.id){mutableStateOf(existing?.name?:"")};var f by remember(existing?.id){mutableStateOf(existing?.fatherName?:"")};var p by remember(existing?.id){mutableStateOf(existing?.phone?:"")};var w by remember(existing?.id){mutableStateOf(existing?.whatsapp?:"")};var a by remember(existing?.id){mutableStateOf(existing?.address?:"")};var city by remember(existing?.id){mutableStateOf(existing?.city?:"")};var notes by remember(existing?.id){mutableStateOf(existing?.notes?:"")};FormDialog(if(existing==null)"New customer" else "Edit customer",onClose,{Field("Full name *",n){n=it};Field("Father / husband name",f){f=it};Field("Phone",p){p=it};Field("WhatsApp number (country code)",w){w=it};Field("Address",a){a=it};Field("City",city){city=it};Field(if(urdu)"اضافی نوٹس" else "Notes",notes){notes=it}},{if(n.isNotBlank())onSave(Customer(id=existing?.id?:0,name=n.trim(),fatherName=f,phone=p,whatsapp=w,address=a,city=city,notes=notes,createdAt=existing?.createdAt?:System.currentTimeMillis()))})}
+@Composable fun MeasureForm(customers:List<Customer>,urdu:Boolean,onClose:()->Unit,onSave:(Measurement)->Unit){var cid by remember{mutableStateOf(customers.firstOrNull()?.id?.toString()?:"")};var gender by remember{mutableStateOf("Men")};var garment by remember{mutableStateOf("Shalwar Kameez")};var chest by remember{mutableStateOf("")};var waist by remember{mutableStateOf("")};var hip by remember{mutableStateOf("")};var shoulder by remember{mutableStateOf("")};var sleeve by remember{mutableStateOf("")};var length by remember{mutableStateOf("")};var neck by remember{mutableStateOf("")};var inseam by remember{mutableStateOf("")};var trouser by remember{mutableStateOf("")};var arm by remember{mutableStateOf("")};var notes by remember{mutableStateOf("")};FormDialog(if(urdu)"ناپ محفوظ کریں" else "Save measurements",onClose,{Text(if(urdu)"گاہک منتخب کریں" else "Select customer");Row{customers.forEach{c->TextButton(onClick={cid=c.id.toString()}){Text(c.name)}}};Text(if(urdu)"منتخب گاہک: $cid" else "Selected customer: $cid");Row{TextButton(onClick={gender="Men"}){Text(if(urdu)"مرد" else "Men")};TextButton(onClick={gender="Women"}){Text(if(urdu)"خواتین" else "Women")}};Field(if(urdu)"لباس کی قسم" else "Garment type",garment){garment=it};Field(if(urdu)"سینہ / چھاتی" else "Chest / Bust",chest){chest=it};Field(if(urdu)"کمر" else "Waist",waist){waist=it};Field(if(urdu)"کولہے" else "Hip",hip){hip=it};Field(if(urdu)"کندھا" else "Shoulder",shoulder){shoulder=it};Field(if(urdu)"آستین" else "Sleeve",sleeve){sleeve=it};Field(if(urdu)"قمیض کی لمبائی" else "Shirt / Kameez length",length){length=it};Field(if(urdu)"گلا" else "Neck",neck){neck=it};Field(if(urdu)"اندرونی ٹانگ کی پیمائش" else "Inseam",inseam){inseam=it};Field(if(urdu)"شلوار / پتلون کی لمبائی" else "Trouser length",trouser){trouser=it};Field(if(urdu)"بغل کا گھیر" else "Armhole",arm){arm=it};Field("Notes",notes){notes=it}},{val id=cid.toLongOrNull();if(id!=null)onSave(Measurement(customerId=id,gender=gender,garment=garment,chest=chest,waist=waist,hip=hip,shoulder=shoulder,sleeve=sleeve,shirtLength=length,neck=neck,inseam=inseam,trouserLength=trouser,armhole=arm,notes=notes))})}
 @Composable fun OrderForm(customers:List<Customer>,onClose:()->Unit,onSave:(TailorOrder)->Unit){var cid by remember{mutableStateOf(customers.firstOrNull()?.id?.toString()?:"")};var garment by remember{mutableStateOf("Shalwar Kameez")};var fabric by remember{mutableStateOf("")};var qty by remember{mutableStateOf("1")};var total by remember{mutableStateOf("")};var advance by remember{mutableStateOf("0")};var delivery by remember{mutableStateOf("7")};var notes by remember{mutableStateOf("")};FormDialog("New stitching order",onClose,{customers.forEach{c->TextButton(onClick={cid=c.id.toString()}){Text(c.name)}};Text("Customer ID: $cid");Field("Garment",garment){garment=it};Field("Fabric details",fabric){fabric=it};Field("Quantity",qty){qty=it};Field("Total price (PKR)",total){total=it};Field("Advance (PKR)",advance){advance=it};Field("Delivery in days",delivery){delivery=it};Field("Notes",notes){notes=it}},{val id=cid.toLongOrNull();val t=total.toDoubleOrNull();if(id!=null&&t!=null&&t>=0)onSave(TailorOrder(customerId=id,garment=garment,fabric=fabric,quantity=qty.toIntOrNull()?.coerceAtLeast(1)?:1,total=t,advance=advance.toDoubleOrNull()?:0.0,deliveryAt=System.currentTimeMillis()+(delivery.toLongOrNull()?:7)*86400000L,notes=notes))})}
 @Composable fun PaymentForm(orderId:Long,onClose:()->Unit,onSave:(Payment)->Unit){var amount by remember{mutableStateOf("")};var method by remember{mutableStateOf("Cash")};var note by remember{mutableStateOf("")};FormDialog("Add payment • Order $orderId",onClose,{Field("Amount (PKR)",amount){amount=it};Field("Method (Cash / Bank / Easypaisa)",method){method=it};Field("Note",note){note=it}},{val a=amount.toDoubleOrNull();if(a!=null&&a>0)onSave(Payment(orderId=orderId,amount=a,method=method,note=note))})}
 @Composable fun ExpenseForm(onClose:()->Unit,onSave:(Expense)->Unit){var title by remember{mutableStateOf("")};var amount by remember{mutableStateOf("")};var cat by remember{mutableStateOf("General")};FormDialog("Add expense",onClose,{Field("Expense title",title){title=it};Field("Amount PKR",amount){amount=it};Field("Category",cat){cat=it}},{val a=amount.toDoubleOrNull();if(title.isNotBlank()&&a!=null&&a>0)onSave(Expense(title=title,amount=a,category=cat))})}
 @Composable fun StockForm(onClose:()->Unit,onSave:(StockItem)->Unit){var name by remember{mutableStateOf("")};var q by remember{mutableStateOf("")};var unit by remember{mutableStateOf("meter")};var cost by remember{mutableStateOf("0")};FormDialog("Add inventory",onClose,{Field("Item / fabric name",name){name=it};Field("Quantity",q){q=it};Field("Unit",unit){unit=it};Field("Cost PKR",cost){cost=it}},{val n=q.toDoubleOrNull();if(name.isNotBlank()&&n!=null)onSave(StockItem(name=name,quantity=n,unit=unit,cost=cost.toDoubleOrNull()?:0.0))})}
 @Composable fun StatusForm(onClose:()->Unit,onSave:(String)->Unit){var s by remember{mutableStateOf("Cutting")};FormDialog("Update order status",onClose,{listOf("New","Cutting","Stitching","Ready","Delivered","Cancelled").forEach{TextButton(onClick={s=it}){Text(if(s==it)"✓ $it" else it)}}},{onSave(s)})}
-fun shareReceipt(ctx:android.content.Context,order:TailorOrder,customer:String,paid:Double){try{val doc=PdfDocument();val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,1).create());val p=Paint().apply{textSize=18f};val lines=listOf("SMART TAILOR - ORDER RECEIPT","Order #${order.id}","Customer: $customer","Garment: ${order.garment}","Fabric: ${order.fabric}","Quantity: ${order.quantity}","Total: ${money(order.total)}","Paid: ${money(paid)}","Balance: ${money((order.total-paid).coerceAtLeast(0.0))}","Delivery: ${date(order.deliveryAt)}","Status: ${order.status}","Thank you for your order!");lines.forEachIndexed{i,s->page.canvas.drawText(s,40f,60f+i*42f,p)};doc.finishPage(page);val dir=File(ctx.cacheDir,"receipts").apply{mkdirs()};val file=File(dir,"order-${order.id}.pdf");file.outputStream().use{doc.writeTo(it)};doc.close();val uri=FileProvider.getUriForFile(ctx,ctx.packageName+".provider",file);ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="application/pdf";putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)},"Share receipt"))}catch(_:Exception){}}
+fun shareReceipt(ctx:android.content.Context,order:TailorOrder,customer:String,paid:Double){try{val doc=PdfDocument();val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,1).create());val p=Paint().apply{textSize=18f};val lines=listOf("BIG BOSS TAILORS - ORDER RECEIPT","Order #${order.id}","Customer: $customer","Garment: ${order.garment}","Fabric: ${order.fabric}","Quantity: ${order.quantity}","Total: ${money(order.total)}","Paid: ${money(paid)}","Balance: ${money((order.total-paid).coerceAtLeast(0.0))}","Delivery: ${date(order.deliveryAt)}","Status: ${order.status}","Thank you for your order!");lines.forEachIndexed{i,s->page.canvas.drawText(s,40f,60f+i*42f,p)};doc.finishPage(page);val dir=File(ctx.cacheDir,"receipts").apply{mkdirs()};val file=File(dir,"order-${order.id}.pdf");file.outputStream().use{doc.writeTo(it)};doc.close();val uri=FileProvider.getUriForFile(ctx,ctx.packageName+".provider",file);ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="application/pdf";putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)},"Share receipt"))}catch(_:Exception){}}
