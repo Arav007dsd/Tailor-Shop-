@@ -177,7 +177,6 @@ fun TailorApp(db:SmartTailorDatabase){
    cloudMessage = "Google/Firebase sign-in failed: ${e.localizedMessage ?: e.javaClass.simpleName}. If error code 10 appears, the APK signing SHA-1 must be added in Firebase."
   }
  }
- var showBrandSplash by remember { mutableStateOf(true) }; LaunchedEffect(Unit) { delay(1400); showBrandSplash = false }
  var urdu by remember { mutableStateOf(false) }; var tab by remember { mutableIntStateOf(0) }
  var dialog by remember { mutableStateOf("") }; var search by remember { mutableStateOf("") }
  val customers by (if(search.isBlank()) dao.customers() else dao.searchCustomers(search)).collectAsState(initial=emptyList())
