@@ -3,7 +3,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_smart_tailor"
-        android:label="SMART TAILOR"
+        android:label="BIG BOSS TAILORS"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <provider
